@@ -1,7 +1,8 @@
 # Screenshots
 
 ## Login
-![Login Page](../screenshots/Login%20Page.png)
+![Login Page](https://github.com/MansiVisuals/ViTransfer/raw/main/docs/screenshots/Login%20Page.png)
+
 
 ## Admin dashboard
 ![Project View](../screenshots/Project%20View.png)
