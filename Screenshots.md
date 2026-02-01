@@ -5,17 +5,17 @@
 
 
 ## Admin dashboard
-![Project View](../screenshots/Project%20View.png)
+![Project View](https://github.com/MansiVisuals/ViTransfer/raw/main/docs/screenshots/Project%20View.png)
 
 ## Project creation
-![Create New Project](../screenshots/Create%20New%20Project.png)
+![Create New Project](https://github.com/MansiVisuals/ViTransfer/raw/main/docs/screenshots/Create%20New%20Project.png)
 
 ## Project settings
-![Project Settings - General](../screenshots/Project%20Settings%20-%201.png)
-![Project Settings - Advanced](../screenshots/Project%20Settings%20-%202.png)
+![Project Settings - General](https://github.com/MansiVisuals/ViTransfer/raw/main/docs/screenshots/Project%20Settings%20-%201.png)
+![Project Settings - Advanced](https://github.com/MansiVisuals/ViTransfer/raw/main/docs/screenshots/Project%20Settings%20-%202.png)
 
 ## Client share page
-![Share Page - Unapproved](../screenshots/Share%20Page%20-%20Unapproved.png)
+![Share Page - Unapproved](https://github.com/MansiVisuals/ViTransfer/raw/main/docs/screenshots/Share%20Page%20-%20Unapproved.png)
 ![Share Page - Approved](../screenshots/Share%20Page%20-%20Approved.png)
 
 ---
