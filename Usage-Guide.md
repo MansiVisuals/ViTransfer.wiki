@@ -54,20 +54,55 @@
 5. The Gantt chart shows a timeline of all projects with due dates, color-coded by status.
 
 ## Subscribing to the iCal feed
-1. Go to **Calendar** and click the **Subscribe** button.
-2. Copy the generated iCal feed URL.
+1. Go to **Calendar** in the admin panel.
+2. Copy the iCal feed URL shown at the bottom of the page.
 3. Add it to your calendar app (Google Calendar, Apple Calendar, Outlook, etc.) as a URL subscription.
-4. Projects with due dates appear as all-day events in your calendar.
-5. Changes sync automatically when your calendar app refreshes the feed.
-6. To invalidate the feed URL, click **Regenerate** — this creates a new token and the old URL stops working.
+4. All projects with due dates appear as all-day events in your calendar.
+5. Changes sync automatically when your calendar app refreshes the feed (typically every 15 min to 24 hours depending on the app).
+6. To force a refresh, remove and re-add the subscription in your calendar app.
+7. To invalidate the feed URL, click **Regenerate** — this creates a new token and the old URL stops working.
+
+**What appears in the feed:**
+- All projects with a due date are included, regardless of status or whether the date is in the past.
+- Approved projects show with a ✓ prefix (e.g. "✓ Summer Campaign").
+- Archived projects show with a ✗ prefix (e.g. "✗ Old Project").
+- Events are never removed — deadlines are preserved as historical records.
+- Each event links back to the project in the admin panel.
+
+## Comparing video versions
+1. Open a project with 2 or more versions of the same video.
+2. Click the **Compare** button in the version selector bar.
+3. A fullscreen comparison view opens with two version selectors (A and B).
+4. By default, A is the previous version and B is the latest version.
+5. Use **Side-by-Side** mode to view both versions next to each other with synced playback.
+6. Switch to **Slider** mode for an overlay comparison — drag the vertical divider to reveal each side.
+7. Controls are shared: play/pause, seek, frame step, and speed affect both videos simultaneously.
+8. On mobile, side-by-side mode stacks vertically (top/bottom). Slider mode works as-is.
+9. Press **Escape** or the X button to close the comparison view.
+
+## Configuring privacy disclosure
+1. Go to **Settings** in the admin panel.
+2. Enable **Privacy Disclosure** under the Privacy section.
+3. Optionally enter custom disclosure text (leave blank to use the default i18n text).
+4. Clients will see a privacy banner on share pages and can accept or decline analytics tracking.
+
+## Setting up activity summary emails
+1. Go to **Settings > Notifications**.
+2. Set **Admin Notification Schedule** to DAILY or WEEKLY for periodic admin digests.
+3. Configure the time and day for scheduled deliveries.
+4. Per-project client notification schedules can be set under project settings (DAILY/WEEKLY with specific time and day).
+5. Customize the email content via **Settings > Email Templates** (CLIENT_ACTIVITY_SUMMARY and ADMIN_ACTIVITY_SUMMARY templates).
 
 ## Admin tips
 - Use custom URLs for memorable share links.
 - Enable revision tracking for complex projects.
-- Configure watermarks globally or per-project.
+- Configure watermarks globally or per-project (text, opacity, font size, positions).
 - Monitor analytics to track engagement.
 - Use Security Logs to track access attempts.
 - Set due dates and use the calendar view to manage project deadlines.
+- Enable privacy disclosure for GDPR compliance.
+- Use skip-transcoding mode for projects that don't need watermarked previews.
+- Set admin session inactivity timeout for enhanced security.
 
 ---
-Navigation: [Home](Home) | [Features](Features) | [Installation](Installation) | [Platform Guides](Platform-Guides) | [Configuration](Configuration) | [Admin Settings](Admin-Settings) | [Usage Guide](Usage-Guide) | [Security](Security) | [Maintenance](Maintenance) | [Troubleshooting](Troubleshooting) | [Screenshots](Screenshots) | [Contributing](Contributing) | [License](License)
+Navigation: [Home](Home) | [Features](Features) | [Installation](Installation) | [Platform Guides](Platform-Guides) | [Configuration](Configuration) | [Admin Settings](Admin-Settings) | [Usage Guide](Usage-Guide) | [Client Guide](Client-Guide) | [Security](Security) | [Maintenance](Maintenance) | [Troubleshooting](Troubleshooting) | [Screenshots](Screenshots) | [Contributing](Contributing) | [License](License)
