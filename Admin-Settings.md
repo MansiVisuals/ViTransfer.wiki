@@ -77,7 +77,7 @@ Configure in the admin panel under Settings.
 - Watermark font size: small, medium, or large.
 - Watermark positions: center, top-left, top-right, bottom-left, bottom-right (multiple positions supported via comma separation).
 - Skip transcoding: serve original files directly without FFmpeg processing.
-- Max upload size: 1-100 GB per file (default: 1 GB).
+- Max upload size: 1-1000 GB per file (default: 1 GB).
 - Max comment attachments: 1-50 files per comment (default: 10).
 
 ## Project behavior
@@ -183,6 +183,7 @@ Subscribe to project deadlines from any calendar app (Google Calendar, Apple Cal
 - Max comment attachments override.
 - Allow downloads.
 - Allow client asset uploads.
+- Allow client file submissions (reverse share): clients can upload files directly to the project from the share page without attaching them to a comment. Uploaded files are visible in a "Client Uploads" block on the admin project page.
 - Client can approve (disable for admin-only approval).
 - Hide feedback from other clients.
 - Restrict comments to latest version only.
