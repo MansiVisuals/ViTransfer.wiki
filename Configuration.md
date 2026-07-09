@@ -12,15 +12,19 @@
 | `POSTGRES_PASSWORD` | Yes | PostgreSQL password (hex only) | - | Generated with `openssl rand -hex 32` |
 | `POSTGRES_DB` | Yes | PostgreSQL database name | `vitransfer` | `vitransfer` |
 | `REDIS_PASSWORD` | Yes | Redis password (hex only) | - | Generated with `openssl rand -hex 32` |
+| `REDIS_DB` | No | Redis logical database index (lets you share one Redis instance across apps) | `0` | `3` |
 | `ENCRYPTION_KEY` | Yes | Data encryption key (base64) | - | Generated with `openssl rand -base64 32` |
 | `JWT_SECRET` | Yes | JWT signing secret (base64) | - | Generated with `openssl rand -base64 64` |
 | `JWT_REFRESH_SECRET` | Yes | JWT refresh secret (base64) | - | Generated with `openssl rand -base64 64` |
 | `ADMIN_EMAIL` | Yes | Initial admin email | - | `admin@example.com` |
 | `ADMIN_PASSWORD` | Yes | Initial admin password | - | `Admin1234` |
 | `ADMIN_NAME` | No | Initial admin display name | `Admin` | `Jane Doe` |
-| `SHARE_TOKEN_SECRET` | Yes | Secret for signing share tokens | _none_ | |
+| `SHARE_TOKEN_SECRET` | Yes | Secret for signing share tokens **and recipient-portal session tokens** (both JWTs are HS256-signed; the `type` claim discriminates between them). | _none_ | |
 | `HTTPS_ENABLED` | No | Enable HTTPS enforcement (HSTS) | `true` | `false` for localhost |
 | `CPU_THREADS` | No | Override CPU thread count used by the worker/FFmpeg | auto-detect | `8` |
+| `WORKER_CONCURRENCY` | No | Override concurrent video jobs (bypasses computed allocation) | computed | `4` |
+| `FFMPEG_THREADS_PER_JOB` | No | Override FFmpeg threads per transcode (bypasses computed allocation) | computed | `16` |
+| `FFMPEG_PRESET` | No | Override FFmpeg encoding preset (`ultrafast`–`veryslow`) | `faster` | `medium` |
 | `DEBUG_WORKER` | No | Enable verbose worker logging | `false` | `true` |
 | `DEBUG_EXTERNAL_NOTIFICATIONS` | No | Enable verbose external notification logging | `false` | `true` |
 | `STORAGE_PROVIDER` | No | Storage backend: `local` or `s3` | `local` | `s3` |
@@ -29,6 +33,9 @@
 | `S3_REGION` | When `STORAGE_PROVIDER=s3` | AWS region or any value for region-agnostic stores | `us-east-1` | `us-east-1` |
 | `S3_ACCESS_KEY_ID` | When `STORAGE_PROVIDER=s3` | Access key ID | — | |
 | `S3_SECRET_ACCESS_KEY` | When `STORAGE_PROVIDER=s3` | Secret access key | — | |
+| `S3_SERVER_MULTIPART_CONCURRENCY` | No | Concurrent multipart parts when the worker uploads transcoded outputs to S3. Range 1–16. | `4` | `8` |
+| `TRANSFER_STREAM_HWM_MB` | No | Per-transfer Node read buffer for FS streaming (downloads + video player). Memory per active transfer is roughly this value. Range 1–64 MiB. | `16` | `32` |
+| `TRANSFER_STREAM_CHUNK_MB` | No | Cap on a single video-player Range request. Smaller = snappier seeks, larger = fewer round-trips. Does not apply to direct downloads. Range 1–64 MiB. | `4` | `8` |
 
 ### Notes
 - Use `openssl rand -hex 32` for database passwords (URL-safe).
@@ -118,40 +125,40 @@ Example JSON CORS policy:
 
 ### Overview
 
-`CPU_THREADS` controls how ViTransfer allocates CPU resources for video encoding. When set, it overrides the auto-detected CPU count and determines three things:
+The worker computes its CPU allocation from a budget of **half the available threads**, so the worst case (all video workers plus the clean preview worker encoding at once) never exceeds ~50% of the host and the server stays responsive during processing. `CPU_THREADS` overrides the auto-detected thread count that the budget is based on.
 
-1. **Worker concurrency** — how many video jobs run simultaneously
-2. **Threads per job** — how many threads FFmpeg uses per transcode (the `-threads` flag)
-3. **Encoding preset** — the FFmpeg speed/compression tradeoff (`faster`, `fast`, or `medium`)
+1. **Worker concurrency** — 2 concurrent video jobs on hosts with 24+ threads, otherwise 1
+2. **Threads per job** — the budget split across video workers and the clean preview worker (the `-threads` flag), capped at 8
+3. **Encoding preset** — always `faster`, the speed/size sweet spot for CRF-based review previews
 
-The allocation is intentionally conservative, targeting 25-50% CPU utilization so the server remains responsive for uploads, playback, and general usage during processing.
+### Example allocations
 
-### Allocation table
+| Threads | Concurrent jobs | FFmpeg threads/job | Max threads used |
+|:-------:|:---------------:|:------------------:|:----------------:|
+| 2       | 1               | 1                  | 2 (~100%)        |
+| 4       | 1               | 1                  | 2 (~50%)         |
+| 8       | 1               | 2                  | 4 (~50%)         |
+| 16      | 1               | 4                  | 8 (~50%)         |
+| 24      | 2               | 4                  | 12 (~50%)        |
+| 32      | 2               | 5                  | 15 (~47%)        |
+| 64      | 2               | 8                  | 24 (~38%)        |
 
-| CPU_THREADS | Concurrent jobs | FFmpeg threads/job | Preset   | Max threads used |
-|:-----------:|:---------------:|:------------------:|:--------:|:----------------:|
-| 1-2         | 1               | 1                  | faster   | 2 (~100%)        |
-| 3-4         | 1               | 1                  | faster   | 2 (~50%)         |
-| 5-8         | 1               | 2                  | fast     | 4 (~50-67%)      |
-| 9-16        | 1               | 2                  | fast     | 4 (~25-33%)      |
-| 17+         | 2               | 2                  | medium   | 6 (~25%)         |
+"Max threads used" includes both the video processing worker and the clean preview worker (generates non-watermarked versions on approval). The resolved allocation is printed at worker startup (`[CPU CONFIG]` log lines).
 
-"Max threads used" includes both the video processing worker and the clean preview worker (generates non-watermarked versions on approval).
+### Manual overrides
 
-### Preset tradeoff
+For hosts where the 50% budget is not what you want (dedicated transcode machines, high-core servers), three variables bypass the computed values:
 
-| Preset   | Encode speed | Output size | Applied when    |
-|----------|:------------:|:-----------:|:---------------:|
-| `faster` | Fastest      | Larger      | 1-4 threads     |
-| `fast`   | Balanced     | Medium      | 5-16 threads    |
-| `medium` | Slower       | Smallest    | 17+ threads     |
+- `WORKER_CONCURRENCY` — concurrent video jobs (1-16)
+- `FFMPEG_THREADS_PER_JOB` — FFmpeg threads per transcode (1-64)
+- `FFMPEG_PRESET` — any x264 preset from `ultrafast` to `veryslow` (e.g. `medium` for smaller files at slower encode speed)
 
-With fewer threads available, a faster preset is selected so encoding completes in reasonable time. With more threads, the encoder can spend more effort on compression.
+Overrides are taken as-is: setting them high deliberately opts out of the 50% headroom guarantee.
 
 ### When to set this
 
 - **Docker**: Containers may report the host CPU count rather than the cgroup limit. Set `CPU_THREADS` to match your `--cpus` or `deploy.resources.limits.cpus` value for accurate allocation.
-- **Shared servers**: Lower the value to leave headroom for other services.
+- **Shared servers**: Lower `CPU_THREADS` to leave headroom for other services.
 - **Dedicated servers**: Leave unset — auto-detection works correctly.
 
 ### Example
@@ -162,10 +169,51 @@ An 8-thread server with `CPU_THREADS` unset (auto-detected as 8):
 Detected threads: 8
  → 1 concurrent video job
  → 2 FFmpeg threads per job
- → Preset: fast
+ → Preset: faster
  → Max 4/8 threads in use (~50%)
  → Remaining threads available for the web app, database, and uploads
 ```
+
+---
+
+## Transfer tuning
+
+Three optional environment variables control upload/download throughput and memory use. The defaults are tuned for a modern dedicated server and don't need adjustment in most setups. Tweak only if you're chasing throughput on a fast LAN, or trimming memory on a small VPS.
+
+### `TRANSFER_STREAM_HWM_MB` (default `16`)
+
+Per-transfer read buffer used when streaming files from local storage (downloads and the video player). Memory consumed per active transfer is roughly this value × the number of concurrent transfers.
+
+- **Default `16`** is fine for any server with ≥ 4 GB RAM.
+- **Raise to `32` or `64`** on a beefy server (e.g. ≥ 16 GB RAM, fast disk) for slightly higher per-transfer throughput.
+- **Lower to `4` or `8`** if you're memory-constrained and/or expect many concurrent downloads.
+- Range: 1–64 MiB.
+
+### `TRANSFER_STREAM_CHUNK_MB` (default `4`)
+
+Cap on a single video-player Range request. The HTML5 player issues many small Range requests as the user seeks; this cap keeps the UI responsive on seek and prevents a single tab from hogging server I/O. Does **not** apply to direct downloads — those serve the full file.
+
+- **Default `4`** matches typical browser HTML5-video range behavior.
+- **Raise to `8` or `16`** if your players are doing long sequential reads (e.g. preview-only streaming with no seeking).
+- Range: 1–64 MiB.
+
+### `S3_SERVER_MULTIPART_CONCURRENCY` (default `4`)
+
+Number of concurrent multipart parts the worker uploads in parallel when shipping transcoded outputs back to your S3 store. Only relevant in S3 mode.
+
+- **Default `4`** is conservative and works well on most networks.
+- **Raise to `8` or `12`** on a fast LAN to MinIO/Ceph for noticeably faster post-transcode uploads.
+- **Lower to `2`** if your S3 endpoint is rate-limited or shared with many tenants.
+- Range: 1–16.
+
+### Recommended profiles
+
+| Server profile | `TRANSFER_STREAM_HWM_MB` | `S3_SERVER_MULTIPART_CONCURRENCY` |
+|---|---|---|
+| Small VPS (2 GB RAM) | `4` | `2` |
+| Default (4–16 GB RAM) | `16` (default) | `4` (default) |
+| Dedicated server (≥ 32 GB RAM, fast LAN) | `32` | `8`–`12` |
+| Cloud (S3 over the public internet) | `16` (default) | `4`–`8` |
 
 ---
 Navigation: [Home](Home) | [Features](Features) | [Installation](Installation) | [Platform Guides](Platform-Guides) | [Configuration](Configuration) | [Admin Settings](Admin-Settings) | [Usage Guide](Usage-Guide) | [Client Guide](Client-Guide) | [Security](Security) | [Maintenance](Maintenance) | [Troubleshooting](Troubleshooting) | [Screenshots](Screenshots) | [Contributing](Contributing) | [License](License)
